@@ -56,10 +56,13 @@ export async function GET(req: Request) {
       error: `Bridge HTTP ${resp.status}`
     }, { status: 502 });
   } catch (err: any) {
+    const isConnError = err.name !== 'AbortError';
     return NextResponse.json({
       ok: false,
       bridgeUrl: targetBridgeUrl,
-      error: err.name === 'AbortError' ? 'Bridge timeout (offline)' : err.message
+      error: err.name === 'AbortError'
+        ? `Tempo limite ao contatar a Ponte WhatsApp (${targetBridgeUrl}).`
+        : `Falha de conexão com a Ponte WhatsApp (${targetBridgeUrl}). Verifique se o daemon está ativo no dispositivo ou atualize a URL do túnel.`
     }, { status: 503 });
   }
 }

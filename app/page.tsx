@@ -266,6 +266,10 @@ export default function VnTtsStudio() {
   const [isViewOnce, setIsViewOnce] = useState(false);
   const [whatsappResult, setWhatsappResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [bridgeConnected, setBridgeConnected] = useState<boolean | null>(null);
+  const [customBridgeUrl, setCustomBridgeUrl] = useState<string>("");
+  const [showBridgeConfig, setShowBridgeConfig] = useState(false);
+  const [isTestingBridge, setIsTestingBridge] = useState(false);
+  const [bridgeTestMessage, setBridgeTestMessage] = useState<string>("");
 
   // Dual WhatsApp Accounts State (Duas contas em paralelo)
   const [selectedWhatsAppAccount, setSelectedWhatsAppAccount] = useState<"primary" | "secondary">("primary");
@@ -776,15 +780,20 @@ export default function VnTtsStudio() {
   const [playingRecordId, setPlayingRecordId] = useState<string | null>(null);
   const recordAudioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  // Load from LocalStorage & Check WhatsApp Bridge
-  useEffect(() => {
-    const authSaved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem("nexus_apple_auth");
-    setIsAuthenticated(authSaved === "true");
-
-    fetch("/api/whatsapp/status")
-      .then((res) => res.json())
-      .then((data) => {
-        setBridgeConnected(data.ok && data.connected);
+  const handleCheckBridge = async (urlToCheck?: string) => {
+    setIsTestingBridge(true);
+    setBridgeTestMessage("");
+    const target = (urlToCheck !== undefined ? urlToCheck : customBridgeUrl).trim();
+    const endpoint = target ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(target)}` : "/api/whatsapp/status";
+    try {
+      const res = await fetch(endpoint);
+      const data = await res.json();
+      if (data.ok && data.connected) {
+        setBridgeConnected(true);
+        if (data.bridgeUrl) {
+          localStorage.setItem("whatsapp_bridge_url", data.bridgeUrl);
+          setCustomBridgeUrl(data.bridgeUrl);
+        }
         if (data.primary || data.secondary) {
           const isPrimaryConn = !!(data.primary?.connected ?? data.connected);
           const isSecConn = !!data.secondary?.connected;
@@ -792,12 +801,30 @@ export default function VnTtsStudio() {
             primary: { connected: isPrimaryConn, phone: data.primary?.phone || "5511995685756" },
             secondary: { connected: isSecConn, phone: data.secondary?.phone || "6285142001939" },
           });
-          if (!isSecConn) {
-            setSelectedWhatsAppAccount("primary");
-          }
         }
-      })
-      .catch(() => setBridgeConnected(false));
+        setBridgeTestMessage(`🟢 Ponte conectada com sucesso (+${data.phone || "5511995685756"})!`);
+      } else {
+        setBridgeConnected(false);
+        setBridgeTestMessage(data.error || "Ponte offline ou túnel inacessível.");
+      }
+    } catch (e: any) {
+      setBridgeConnected(false);
+      setBridgeTestMessage("Erro ao verificar status da ponte.");
+    } finally {
+      setIsTestingBridge(false);
+    }
+  };
+
+  // Load from LocalStorage & Check WhatsApp Bridge
+  useEffect(() => {
+    const authSaved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem("nexus_apple_auth");
+    setIsAuthenticated(authSaved === "true");
+
+    const savedBridge = localStorage.getItem("whatsapp_bridge_url") || "";
+    if (savedBridge) {
+      setCustomBridgeUrl(savedBridge);
+    }
+    handleCheckBridge(savedBridge);
 
     const chatSaved = localStorage.getItem(STORAGE_KEYS.MESSAGES) || localStorage.getItem("nexus_apple_chat_v1");
     if (chatSaved) {
@@ -1254,6 +1281,8 @@ export default function VnTtsStudio() {
         audioBase64 = btoa(binary);
       }
 
+      const activeBridgeParam = customBridgeUrl.trim() || (typeof window !== "undefined" ? localStorage.getItem("whatsapp_bridge_url") || undefined : undefined);
+
       const res = await fetch("/api/whatsapp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1266,6 +1295,7 @@ export default function VnTtsStudio() {
           account: activeAccount,
           referenceId: VOICE_OPTIONS[selectedVoicePersona].id,
           viewOnce: isViewOnce,
+          bridgeUrl: activeBridgeParam,
         }),
       });
 
@@ -3237,7 +3267,57 @@ export default function VnTtsStudio() {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
+                    {/* Status da Ponte WhatsApp & Túnel */}
+                    <div className="rounded-2xl bg-zinc-900/60 border border-white/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center space-x-2">
+                          <span className={`w-2 h-2 rounded-full ${bridgeConnected === true ? "bg-emerald-500 animate-pulse" : bridgeConnected === false ? "bg-red-500" : "bg-zinc-500"}`} />
+                          <span className="font-medium text-zinc-300">
+                            {bridgeConnected === true ? "Ponte WhatsApp Online" : bridgeConnected === false ? "Ponte WhatsApp Offline" : "Verificando Ponte..."}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowBridgeConfig(!showBridgeConfig)}
+                          className="text-[11px] text-zinc-400 hover:text-white underline transition cursor-pointer"
+                        >
+                          {showBridgeConfig ? "Ocultar" : (customBridgeUrl ? "Ver Túnel" : "Configurar Túnel")}
+                        </button>
+                      </div>
+
+                      {showBridgeConfig && (
+                        <div className="pt-2 border-t border-white/5 space-y-2 text-[11px]">
+                          <div className="text-zinc-400">
+                            URL do Túnel Cloudflare (Porta 5005):
+                          </div>
+                          <div className="flex space-x-2">
+                            <input
+                              type="text"
+                              value={customBridgeUrl}
+                              onChange={(e) => setCustomBridgeUrl(e.target.value)}
+                              placeholder="https://...trycloudflare.com"
+                              className="flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCheckBridge(customBridgeUrl)}
+                              disabled={isTestingBridge}
+                              className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs transition disabled:opacity-50 cursor-pointer"
+                            >
+                              {isTestingBridge ? "Testando..." : "Testar & Salvar"}
+                            </button>
+                          </div>
+                          {bridgeTestMessage && (
+                            <div className={`text-[11px] ${bridgeConnected ? "text-emerald-400" : "text-amber-400"}`}>
+                              {bridgeTestMessage}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
                     <button
                       onClick={() => handleInitiateSend()}
                       disabled={isSendingWhatsApp || isSynthesizingDispatch || !dispatchText.trim()}
@@ -3272,6 +3352,7 @@ export default function VnTtsStudio() {
                       <span>Emissor: Seu WhatsApp (+55 11 99568-5756)</span>
                       <span className="text-emerald-400/80 font-medium">➔ Para: {targetRecipientLabel}</span>
                     </div>
+                  </div>
                   </div>
                 )}
 

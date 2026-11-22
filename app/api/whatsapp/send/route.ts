@@ -98,23 +98,34 @@ export async function POST(req: NextRequest) {
         rawVideoBase64 = rawVideoBase64.split(";base64,")[1];
       }
 
-      const bridgeController = new AbortController();
-      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 40000);
+      let bridgeResp: Response;
+      try {
+        const bridgeController = new AbortController();
+        const bridgeTimeout = setTimeout(() => bridgeController.abort(), 40000);
 
-      const bridgeResp = await fetch(`${activeBridge}/send-video`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: targetPhone,
-          videoBase64: rawVideoBase64,
-          caption: caption || text || undefined,
-          ptv: ptv === true,
-          account,
-          viewOnce: viewOnce === true,
-        }),
-        signal: bridgeController.signal,
-      });
-      clearTimeout(bridgeTimeout);
+        bridgeResp = await fetch(`${activeBridge}/send-video`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone: targetPhone,
+            videoBase64: rawVideoBase64,
+            caption: caption || text || undefined,
+            ptv: ptv === true,
+            account,
+            viewOnce: viewOnce === true,
+          }),
+          signal: bridgeController.signal,
+        });
+        clearTimeout(bridgeTimeout);
+      } catch (connErr: any) {
+        return NextResponse.json({
+          ok: false,
+          error: connErr.name === "AbortError"
+            ? `Tempo limite ao enviar vídeo para a ponte WhatsApp (${activeBridge}).`
+            : `Falha de conexão com a ponte WhatsApp (${activeBridge}). Verifique se o daemon está ativo no dispositivo ou atualize a URL da ponte.`,
+          bridgeUrl: activeBridge,
+        }, { status: 502 });
+      }
 
       if (!bridgeResp.ok) {
         const errDetail = await bridgeResp.text();
@@ -173,24 +184,35 @@ export async function POST(req: NextRequest) {
       audioData = Buffer.from(buffer).toString("base64");
     }
 
-    const bridgeController = new AbortController();
-    const bridgeTimeout = setTimeout(() => bridgeController.abort(), 25000);
+    let bridgeResp: Response;
+    try {
+      const bridgeController = new AbortController();
+      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 25000);
 
-    const bridgeResp = await fetch(`${activeBridge}/send-audio`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        phone: targetPhone,
-        audioBase64: audioData,
-        ptt: true,
-        account,
-        viewOnce: viewOnce === true,
-      }),
-      signal: bridgeController.signal,
-    });
-    clearTimeout(bridgeTimeout);
+      bridgeResp = await fetch(`${activeBridge}/send-audio`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          phone: targetPhone,
+          audioBase64: audioData,
+          ptt: true,
+          account,
+          viewOnce: viewOnce === true,
+        }),
+        signal: bridgeController.signal,
+      });
+      clearTimeout(bridgeTimeout);
+    } catch (connErr: any) {
+      return NextResponse.json({
+        ok: false,
+        error: connErr.name === "AbortError"
+          ? `Tempo limite ao enviar áudio para a ponte WhatsApp (${activeBridge}).`
+          : `Falha de conexão com a ponte WhatsApp (${activeBridge}). Verifique se o daemon está ativo no dispositivo ou atualize a URL da ponte.`,
+        bridgeUrl: activeBridge,
+      }, { status: 502 });
+    }
 
     if (!bridgeResp.ok) {
       const errDetail = await bridgeResp.text();
