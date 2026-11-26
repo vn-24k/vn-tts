@@ -788,10 +788,24 @@ export default function VnTtsStudio() {
     setIsTestingBridge(true);
     setBridgeTestMessage("");
     const target = (urlToCheck !== undefined ? urlToCheck : customBridgeUrl).trim();
-    const endpoint = target ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(target)}` : "/api/whatsapp/status";
+    const fetchStatus = async (bridgeParam: string) => {
+      const ep = bridgeParam ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(bridgeParam)}` : "/api/whatsapp/status";
+      const r = await fetch(ep, { cache: "no-store" });
+      return r.json();
+    };
+
     try {
-      const res = await fetch(endpoint);
-      const data = await res.json();
+      let data = await fetchStatus(target);
+      // Se a URL antiga do localStorage falhou, tenta automaticamente a URL padrão atual do servidor
+      if ((!data.ok || !data.connected) && target) {
+        const serverFallback = await fetchStatus("");
+        if (serverFallback.ok && serverFallback.connected) {
+          data = serverFallback;
+          localStorage.removeItem("whatsapp_bridge_url");
+          setCustomBridgeUrl(serverFallback.bridgeUrl || "");
+        }
+      }
+
       if (data.ok && data.connected) {
         setBridgeConnected(true);
         if (data.bridgeUrl) {
@@ -1587,11 +1601,16 @@ export default function VnTtsStudio() {
     setVoiceAnchors((prev) => prev.filter((a) => a.id !== id));
   };
 
+  const getActiveBridgeParam = () =>
+    customBridgeUrl.trim() || (typeof window !== "undefined" ? localStorage.getItem("whatsapp_bridge_url") || undefined : undefined);
+
   // Carregar Biblioteca e Pastas
   const fetchLibrary = async () => {
     try {
       setIsLibraryLoading(true);
-      const res = await fetch("/api/library");
+      const bridgeParam = getActiveBridgeParam();
+      const ep = bridgeParam ? `/api/library?bridgeUrl=${encodeURIComponent(bridgeParam)}` : "/api/library";
+      const res = await fetch(ep, { cache: "no-store" });
       const data = await res.json();
       if (data.ok) {
         if (data.folders && data.folders.length > 0) setLibraryFolders(data.folders);
@@ -1728,6 +1747,7 @@ export default function VnTtsStudio() {
           transcript: mirrorText || youtubeResult.transcript || "",
           audioBase64: youtubeResult.audioBase64 || undefined,
           sampleBase64: youtubeResult.sampleBase64 || undefined,
+          bridgeUrl: getActiveBridgeParam(),
         }),
       });
 
@@ -1780,6 +1800,7 @@ export default function VnTtsStudio() {
           duration: "Gerado",
           transcript: textSpoken,
           audioBase64,
+          bridgeUrl: getActiveBridgeParam(),
         }),
       });
 
@@ -1822,6 +1843,7 @@ export default function VnTtsStudio() {
         body: JSON.stringify({
           action: "folder",
           name: newFolderNameInput.trim(),
+          bridgeUrl: getActiveBridgeParam(),
         }),
       });
       const data = await res.json();
@@ -1840,7 +1862,11 @@ export default function VnTtsStudio() {
   // Deletar áudio da biblioteca
   const handleDeleteLibraryAudio = async (audioId: string) => {
     try {
-      const res = await fetch(`/api/library?audioId=${encodeURIComponent(audioId)}`, { method: "DELETE" });
+      const bridgeParam = getActiveBridgeParam();
+      const delUrl = bridgeParam
+        ? `/api/library?audioId=${encodeURIComponent(audioId)}&bridgeUrl=${encodeURIComponent(bridgeParam)}`
+        : `/api/library?audioId=${encodeURIComponent(audioId)}`;
+      const res = await fetch(delUrl, { method: "DELETE" });
       const data = await res.json();
       if (data.ok && data.audios) {
         setLibraryAudios(data.audios);
