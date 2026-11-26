@@ -33,18 +33,26 @@ export async function GET(req: Request) {
 
     if (resp.ok) {
       const data = await resp.json();
+      const accountsList = Array.isArray(data.accounts) ? data.accounts : [];
+      const findAcc = (id: string, fallbackPhone: string, fallbackConnected = false) => {
+        const found = accountsList.find((a: any) => a.id === id);
+        if (found) {
+          return { connected: !!found.connected, phone: found.phone || fallbackPhone, label: found.label };
+        }
+        if (data[id]) {
+          return { connected: !!data[id].connected, phone: data[id].phone || fallbackPhone };
+        }
+        return { connected: fallbackConnected, phone: fallbackPhone };
+      };
+
       return NextResponse.json({
         ok: true,
         bridgeUrl: targetBridgeUrl,
         connected: data.connected,
-        primary: data.primary || {
-          connected: data.connected,
-          phone: data.phone || '5511995685756'
-        },
-        secondary: data.secondary || {
-          connected: false,
-          phone: '6285142001939'
-        },
+        primary: findAcc('primary', data.phone || '5511995685756', !!data.connected),
+        secondary: findAcc('secondary', '6285142001939', false),
+        tertiary: findAcc('tertiary', '5511933352986', false),
+        accounts: accountsList,
         phone: data.phone || '5511995685756',
         activeUserJid: data.activeUserJid
       });

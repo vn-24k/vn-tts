@@ -271,14 +271,18 @@ export default function VnTtsStudio() {
   const [isTestingBridge, setIsTestingBridge] = useState(false);
   const [bridgeTestMessage, setBridgeTestMessage] = useState<string>("");
 
-  // Dual WhatsApp Accounts State (Duas contas em paralelo)
-  const [selectedWhatsAppAccount, setSelectedWhatsAppAccount] = useState<"primary" | "secondary">("primary");
-  const [accountsStatus, setAccountsStatus] = useState<{
-    primary: { connected: boolean; phone: string };
-    secondary: { connected: boolean; phone: string };
-  }>({
+  // Multi WhatsApp Accounts State (Três linhas em paralelo)
+  type WhatsAppAccountId = "primary" | "secondary" | "tertiary";
+  const WHATSAPP_ACCOUNT_META: Record<WhatsAppAccountId, { title: string; formatted: string; phone: string }> = {
+    primary: { title: "🇧🇷 Conta 1 (Brasil)", formatted: "+55 11 99568-5756", phone: "5511995685756" },
+    secondary: { title: "🇮🇩 Conta 2 (Indonésia)", formatted: "+62 851-4200-1939", phone: "6285142001939" },
+    tertiary: { title: "🇧🇷 Conta 3 (SP)", formatted: "+55 11 93335-2986", phone: "5511933352986" },
+  };
+  const [selectedWhatsAppAccount, setSelectedWhatsAppAccount] = useState<WhatsAppAccountId>("primary");
+  const [accountsStatus, setAccountsStatus] = useState<Record<WhatsAppAccountId, { connected: boolean; phone: string }>>({
     primary: { connected: true, phone: "5511995685756" },
-    secondary: { connected: true, phone: "6285142001939" },
+    secondary: { connected: false, phone: "6285142001939" },
+    tertiary: { connected: true, phone: "5511933352986" },
   });
 
   // Catálogo Completo de Vozes (18 Opções: Pessoas Comuns, Femininas, Galanteadores e Locução)
@@ -794,12 +798,22 @@ export default function VnTtsStudio() {
           localStorage.setItem("whatsapp_bridge_url", data.bridgeUrl);
           setCustomBridgeUrl(data.bridgeUrl);
         }
-        if (data.primary || data.secondary) {
-          const isPrimaryConn = !!(data.primary?.connected ?? data.connected);
-          const isSecConn = !!data.secondary?.connected;
+        if (data.primary || data.secondary || data.tertiary || Array.isArray(data.accounts)) {
+          const accList = Array.isArray(data.accounts) ? data.accounts : [];
+          const pickAcc = (id: WhatsAppAccountId, fallbackConn: boolean) => {
+            const fromList = accList.find((a: any) => a.id === id);
+            if (fromList) {
+              return { connected: !!fromList.connected, phone: fromList.phone || WHATSAPP_ACCOUNT_META[id].phone };
+            }
+            if (data[id]) {
+              return { connected: !!data[id].connected, phone: data[id].phone || WHATSAPP_ACCOUNT_META[id].phone };
+            }
+            return { connected: fallbackConn, phone: WHATSAPP_ACCOUNT_META[id].phone };
+          };
           setAccountsStatus({
-            primary: { connected: isPrimaryConn, phone: data.primary?.phone || "5511995685756" },
-            secondary: { connected: isSecConn, phone: data.secondary?.phone || "6285142001939" },
+            primary: pickAcc("primary", !!data.connected),
+            secondary: pickAcc("secondary", false),
+            tertiary: pickAcc("tertiary", false),
           });
         }
         setBridgeTestMessage(`🟢 Ponte conectada com sucesso (+${data.phone || "5511995685756"})!`);
@@ -1263,10 +1277,12 @@ export default function VnTtsStudio() {
     setWhatsappResult(null);
 
     // Fallback inteligente para evitar envio por conta desconectada
-    const activeAccount =
-      selectedWhatsAppAccount === "secondary" && !accountsStatus.secondary?.connected
-        ? "primary"
-        : selectedWhatsAppAccount;
+    const fallbackOnline = (["primary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
+      (id) => accountsStatus[id]?.connected
+    ) || "primary";
+    const activeAccount: WhatsAppAccountId = accountsStatus[selectedWhatsAppAccount]?.connected
+      ? selectedWhatsAppAccount
+      : fallbackOnline;
 
     try {
       let audioBase64: string | undefined = undefined;
@@ -1310,7 +1326,7 @@ export default function VnTtsStudio() {
             : `${selectedContact.name} (+${selectedContact.phone})`;
         const senderPhoneDisplay = data.sender
           ? (data.sender.startsWith("+") ? data.sender : `+${data.sender}`)
-          : (activeAccount === "secondary" ? "+62 851-4200-1939" : "+55 11 99568-5756");
+          : WHATSAPP_ACCOUNT_META[activeAccount].formatted;
         const voiceUsedName = VOICE_OPTIONS[selectedVoicePersona].name;
         const viewOnceBadge = isViewOnce ? " (Visualização Única ①)" : "";
         setWhatsappResult({
@@ -2444,81 +2460,67 @@ export default function VnTtsStudio() {
 
               {/* Controles de Conta WhatsApp & Seleção de Voz */}
               <div className="space-y-3 text-left">
-                {/* 1. SELETOR DE CONTA WHATSAPP (DUAL ACCOUNT) */}
+                {/* 1. SELETOR DE CONTA WHATSAPP (MULTI-LINE) */}
                 <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-white/[0.08] space-y-2">
                   <div className="flex items-center justify-between text-[11px] px-1 font-semibold text-zinc-300">
                     <span className="flex items-center space-x-1.5">
                       <Phone size={13} className="text-emerald-400" />
-                      <span>WhatsApp Emissor (Dual Line Ativo):</span>
+                      <span>WhatsApp Emissor (Multi-Line):</span>
                     </span>
-                    <span className="text-[10px] text-emerald-400 font-mono">2 Contas Conectadas em Paralelo</span>
+                    <span className="text-[10px] text-emerald-400 font-mono">
+                      {(["primary", "secondary", "tertiary"] as WhatsAppAccountId[]).filter((id) => accountsStatus[id]?.connected).length}/3 Linhas Online
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {/* Conta 1: Brasil */}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedWhatsAppAccount("primary")}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-                        selectedWhatsAppAccount === "primary"
-                          ? "bg-white text-black border-white shadow-md font-medium"
-                          : "bg-zinc-900/60 text-zinc-300 border-white/[0.06] hover:bg-zinc-800"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold flex items-center space-x-1.5 truncate">
-                          <span>🇧🇷 Conta 1 (Brasil)</span>
-                        </div>
-                        <div className={`text-[10px] font-mono mt-0.5 truncate ${selectedWhatsAppAccount === "primary" ? "text-zinc-700" : "text-zinc-400"}`}>
-                          +55 11 99568-5756
-                        </div>
-                      </div>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono flex items-center space-x-1 shrink-0 ${
-                        selectedWhatsAppAccount === "primary"
-                          ? "bg-emerald-600 text-white font-bold"
-                          : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                      }`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-                        <span>{accountsStatus.primary.connected ? "Ativo" : "Online"}</span>
-                      </span>
-                    </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(["primary", "secondary", "tertiary"] as WhatsAppAccountId[]).map((accId) => {
+                      const meta = WHATSAPP_ACCOUNT_META[accId];
+                      const status = accountsStatus[accId];
+                      const isConnected = !!status?.connected;
+                      const isSelected = selectedWhatsAppAccount === accId;
 
-                    {/* Conta 2: Indonésia */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!accountsStatus.secondary.connected) {
-                          alert("A Conta 2 (Indonésia) está offline no momento. Seus áudios serão transmitidos pela Conta 1 (Brasil) que está 100% online.");
-                          setSelectedWhatsAppAccount("primary");
-                        } else {
-                          setSelectedWhatsAppAccount("secondary");
-                        }
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-                        selectedWhatsAppAccount === "secondary"
-                          ? "bg-white text-black border-white shadow-md font-medium"
-                          : "bg-zinc-900/60 text-zinc-300 border-white/[0.06] hover:bg-zinc-800"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold flex items-center space-x-1.5 truncate">
-                          <span>🇮🇩 Conta 2 (Indonésia)</span>
-                        </div>
-                        <div className={`text-[10px] font-mono mt-0.5 truncate ${selectedWhatsAppAccount === "secondary" ? "text-zinc-700" : "text-zinc-400"}`}>
-                          +62 851-4200-1939
-                        </div>
-                      </div>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono flex items-center space-x-1 shrink-0 ${
-                        !accountsStatus.secondary.connected
-                          ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                          : selectedWhatsAppAccount === "secondary"
-                          ? "bg-emerald-600 text-white font-bold"
-                          : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${accountsStatus.secondary.connected ? "bg-emerald-300 animate-pulse" : "bg-red-400"}`}></span>
-                        <span>{accountsStatus.secondary.connected ? "Ativo" : "Offline"}</span>
-                      </span>
-                    </button>
+                      return (
+                        <button
+                          key={accId}
+                          type="button"
+                          onClick={() => {
+                            if (!isConnected) {
+                              const fallbackId = (["primary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
+                                (id) => accountsStatus[id]?.connected
+                              ) || "primary";
+                              alert(`A ${meta.title} (${meta.formatted}) está offline no momento. Seus áudios serão transmitidos pela linha ativa.`);
+                              setSelectedWhatsAppAccount(fallbackId);
+                            } else {
+                              setSelectedWhatsAppAccount(accId);
+                            }
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
+                            isSelected
+                              ? "bg-white text-black border-white shadow-md font-medium"
+                              : "bg-zinc-900/60 text-zinc-300 border-white/[0.06] hover:bg-zinc-800"
+                          }`}
+                        >
+                          <div className="min-w-0 pr-1.5">
+                            <div className="text-xs font-semibold flex items-center space-x-1.5 truncate">
+                              <span>{meta.title}</span>
+                            </div>
+                            <div className={`text-[10px] font-mono mt-0.5 truncate ${isSelected ? "text-zinc-700" : "text-zinc-400"}`}>
+                              {meta.formatted}
+                            </div>
+                          </div>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono flex items-center space-x-1 shrink-0 ${
+                            !isConnected
+                              ? "bg-red-500/20 text-red-300 border border-red-500/40"
+                              : isSelected
+                              ? "bg-emerald-600 text-white font-bold"
+                              : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                          }`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-300 animate-pulse" : "bg-red-400"}`}></span>
+                            <span>{isConnected ? "Ativo" : "Offline"}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -3349,7 +3351,7 @@ export default function VnTtsStudio() {
                     </button>
 
                     <div className="flex items-center justify-between px-1 text-[10px] text-zinc-500 font-mono">
-                      <span>Emissor: Seu WhatsApp (+55 11 99568-5756)</span>
+                      <span>Emissor: {WHATSAPP_ACCOUNT_META[selectedWhatsAppAccount].title} ({WHATSAPP_ACCOUNT_META[selectedWhatsAppAccount].formatted})</span>
                       <span className="text-emerald-400/80 font-medium">➔ Para: {targetRecipientLabel}</span>
                     </div>
                   </div>

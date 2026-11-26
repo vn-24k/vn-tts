@@ -47,6 +47,17 @@ function resolvePhone(input: string): string {
   return digits;
 }
 
+const DEFAULT_ACCOUNT_PHONES: Record<string, string> = {
+  primary: "5511995685756",
+  secondary: "6285142001939",
+  tertiary: "5511933352986",
+};
+
+function resolveFallbackSenderPhone(account?: string): string {
+  const key = String(account || "primary").toLowerCase().trim();
+  return DEFAULT_ACCOUNT_PHONES[key] || DEFAULT_ACCOUNT_PHONES.primary;
+}
+
 function getBridgeUrl(custom?: string): string {
   if (custom && custom.startsWith("http")) return custom.trim().replace(/\/$/, "");
 
@@ -142,7 +153,7 @@ export async function POST(req: NextRequest) {
         type: "video",
         ptv: ptv === true,
         account: bridgeResult.account || account,
-        sender: bridgeResult.sentFrom || (account === "secondary" ? "6285142001939" : "5511995685756"),
+        sender: bridgeResult.sentFrom || resolveFallbackSenderPhone(account),
         sentTo: bridgeResult.sentTo || targetPhone,
         messageId: bridgeResult.messageId,
         bridgeUrl: activeBridge,
@@ -229,7 +240,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       type: "audio",
       account: bridgeResult.account || account,
-      sender: bridgeResult.sentFrom || (account === "secondary" ? "6285142001939" : "5511995685756"),
+      sender: bridgeResult.sentFrom || resolveFallbackSenderPhone(account),
       sentTo: bridgeResult.sentTo || targetPhone,
       messageId: bridgeResult.messageId,
       bridgeUrl: activeBridge,
