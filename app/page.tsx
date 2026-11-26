@@ -784,6 +784,17 @@ export default function VnTtsStudio() {
   const [playingRecordId, setPlayingRecordId] = useState<string | null>(null);
   const recordAudioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
+  const [resolvedBridgeUrl, setResolvedBridgeUrl] = useState<string>("");
+
+  const safeJson = async (res: Response) => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { ok: false, error: `HTTP ${res.status}: ${text.slice(0, 180) || res.statusText}` };
+    }
+  };
+
   const handleCheckBridge = async (urlToCheck?: string) => {
     setIsTestingBridge(true);
     setBridgeTestMessage("");
@@ -791,26 +802,29 @@ export default function VnTtsStudio() {
     const fetchStatus = async (bridgeParam: string) => {
       const ep = bridgeParam ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(bridgeParam)}` : "/api/whatsapp/status";
       const r = await fetch(ep, { cache: "no-store" });
-      return r.json();
+      return safeJson(r);
     };
 
     try {
       let data = await fetchStatus(target);
-      // Se a URL antiga do localStorage falhou, tenta automaticamente a URL padrão atual do servidor
+      // Se uma URL antiga salva falhou, limpa e usa a URL padrão atual do servidor
       if ((!data.ok || !data.connected) && target) {
         const serverFallback = await fetchStatus("");
         if (serverFallback.ok && serverFallback.connected) {
           data = serverFallback;
           localStorage.removeItem("whatsapp_bridge_url");
-          setCustomBridgeUrl(serverFallback.bridgeUrl || "");
+          setCustomBridgeUrl("");
         }
       }
 
       if (data.ok && data.connected) {
         setBridgeConnected(true);
         if (data.bridgeUrl) {
-          localStorage.setItem("whatsapp_bridge_url", data.bridgeUrl);
-          setCustomBridgeUrl(data.bridgeUrl);
+          setResolvedBridgeUrl(data.bridgeUrl);
+        }
+        // Só persiste no localStorage quando foi o usuário que testou/informou uma URL customizada
+        if (target && urlToCheck !== "") {
+          localStorage.setItem("whatsapp_bridge_url", target);
         }
         if (data.primary || data.secondary || data.tertiary || Array.isArray(data.accounts)) {
           const accList = Array.isArray(data.accounts) ? data.accounts : [];
@@ -848,11 +862,23 @@ export default function VnTtsStudio() {
     const authSaved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem("nexus_apple_auth");
     setIsAuthenticated(authSaved === "true");
 
+    // Não trava o estado inicial em URL antiga se não for customização explícita
     const savedBridge = localStorage.getItem("whatsapp_bridge_url") || "";
-    if (savedBridge) {
+    handleCheckBridge("");
+    if (savedBridge && !savedBridge.includes("trycloudflare.com")) {
       setCustomBridgeUrl(savedBridge);
+      handleCheckBridge(savedBridge);
+    } else if (savedBridge) {
+      localStorage.removeItem("whatsapp_bridge_url");
     }
-    handleCheckBridge(savedBridge);
+
+    const onFocusRefresh = () => {
+      if (document.visibilityState === "visible") {
+        handleCheckBridge("");
+      }
+    };
+    window.addEventListener("focus", onFocusRefresh);
+    document.addEventListener("visibilitychange", onFocusRefresh);
 
     const chatSaved = localStorage.getItem(STORAGE_KEYS.MESSAGES) || localStorage.getItem("nexus_apple_chat_v1");
     if (chatSaved) {
@@ -1311,25 +1337,38 @@ export default function VnTtsStudio() {
         audioBase64 = btoa(binary);
       }
 
-      const activeBridgeParam = customBridgeUrl.trim() || (typeof window !== "undefined" ? localStorage.getItem("whatsapp_bridge_url") || undefined : undefined);
+      const activeBridgeParam = customBridgeUrl.trim() || undefined;
+      const sendPayload = {
+        phone: targetPhone,
+        text: textToSend,
+        audioBase64,
+        mood: dispatchMood,
+        account: activeAccount,
+        referenceId: VOICE_OPTIONS[selectedVoicePersona].id,
+        viewOnce: isViewOnce,
+        bridgeUrl: activeBridgeParam,
+      };
 
-      const res = await fetch("/api/whatsapp/send", {
+      let res = await fetch("/api/whatsapp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({
-          phone: targetPhone,
-          text: textToSend,
-          audioBase64,
-          mood: dispatchMood,
-          account: activeAccount,
-          referenceId: VOICE_OPTIONS[selectedVoicePersona].id,
-          viewOnce: isViewOnce,
-          bridgeUrl: activeBridgeParam,
-        }),
+        body: JSON.stringify(sendPayload),
       });
+      let data = await safeJson(res);
 
-      const data = await res.json();
+      // Se falhou usando uma bridgeUrl customizada, limpa e tenta pela URL atual do servidor
+      if (!data.ok && activeBridgeParam) {
+        localStorage.removeItem("whatsapp_bridge_url");
+        setCustomBridgeUrl("");
+        res = await fetch("/api/whatsapp/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ ...sendPayload, bridgeUrl: undefined }),
+        });
+        data = await safeJson(res);
+      }
       if (data.ok) {
         if (selectedContact.id === "outro") {
           saveRecentPhone(targetPhone);
@@ -1601,8 +1640,7 @@ export default function VnTtsStudio() {
     setVoiceAnchors((prev) => prev.filter((a) => a.id !== id));
   };
 
-  const getActiveBridgeParam = () =>
-    customBridgeUrl.trim() || (typeof window !== "undefined" ? localStorage.getItem("whatsapp_bridge_url") || undefined : undefined);
+  const getActiveBridgeParam = () => customBridgeUrl.trim() || undefined;
 
   // Carregar Biblioteca e Pastas
   const fetchLibrary = async () => {
@@ -1788,23 +1826,58 @@ export default function VnTtsStudio() {
         ? `Voz: ${textSpoken.substring(0, 35)}${textSpoken.length > 35 ? "..." : ""}`
         : `Voz Gerada (${modelName.substring(0, 25)})`);
       const folderId = targetFolderId || generatedAudioTargetFolder || "vozes-geradas";
+      const savePayload = {
+        action: "save",
+        type: "generated",
+        title,
+        folderId,
+        duration: "Gerado",
+        transcript: textSpoken,
+        audioBase64,
+        bridgeUrl: getActiveBridgeParam(),
+      };
 
-      const res = await fetch("/api/library", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          type: "generated",
-          title,
-          folderId,
-          duration: "Gerado",
-          transcript: textSpoken,
-          audioBase64,
-          bridgeUrl: getActiveBridgeParam(),
-        }),
-      });
+      const directTarget = (customBridgeUrl.trim() || resolvedBridgeUrl).replace(/\/$/, "");
+      let res: Response;
+      let data: any;
 
-      const data = await res.json();
+      // Áudios maiores que ~3.2MB em base64 excedem o limite de 4.5MB da Vercel; envia direto para o Bridge (CORS liberado)
+      if (audioBase64.length > 3200000 && directTarget) {
+        res = await fetch(`${directTarget}/library/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(savePayload),
+        });
+        data = await safeJson(res);
+      } else {
+        res = await fetch("/api/library", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(savePayload),
+        });
+        data = await safeJson(res);
+
+        // Fallback caso haja bridgeUrl antiga presa ou payload perto do limite
+        if ((!res.ok || !data.ok) && savePayload.bridgeUrl) {
+          localStorage.removeItem("whatsapp_bridge_url");
+          setCustomBridgeUrl("");
+          res = await fetch("/api/library", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...savePayload, bridgeUrl: undefined }),
+          });
+          data = await safeJson(res);
+        }
+        if ((!res.ok || !data.ok) && directTarget && (res.status === 413 || String(data.error || "").includes("413"))) {
+          res = await fetch(`${directTarget}/library/save`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(savePayload),
+          });
+          data = await safeJson(res);
+        }
+      }
+
       if (!res.ok || !data.ok) throw new Error(data.error || "Falha ao salvar voz no banco de dados.");
 
       if (data.audios) setLibraryAudios(data.audios);
