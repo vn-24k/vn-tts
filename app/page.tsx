@@ -285,7 +285,7 @@ export default function VnTtsStudio() {
     tertiary: { connected: true, phone: "5511933352986" },
   });
 
-  // Catálogo Completo de Vozes (18 Opções: Pessoas Comuns, Femininas, Galanteadores e Locução)
+  // Catálogo Completo de Vozes (24 Opções: Pessoas Comuns, Principais, Femininas e Locução)
   const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("caio");
   const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "comuns" | "principais" | "femininas" | "locucao">("comuns");
   const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
@@ -420,6 +420,15 @@ export default function VnTtsStudio() {
       desc: "Voz jovem aveludada, sedutora, confiante e envolvente.",
       icon: "✨",
       badgeColor: "bg-rose-400 text-black",
+    },
+    bandido: {
+      id: "26ea481904ae4411b0015085847e6b82",
+      name: "Bandido (Firme & Quebrada)",
+      category: "principais",
+      tag: "Voz de Rua & Firme",
+      desc: "Voz masculina grave, rouca e imponente com pegada urbana de quebrada.",
+      icon: "🕶️",
+      badgeColor: "bg-red-500 text-white font-bold",
     },
 
     // 3. Vozes Femininas (Jovem e Madura)
@@ -2629,7 +2638,7 @@ export default function VnTtsStudio() {
                     <div>
                       <span className="text-[11px] font-semibold text-zinc-200 flex items-center space-x-1.5">
                         <Mic size={13} className="text-amber-400" />
-                        <span>Catálogo de Vozes (23 Opções Nativas):</span>
+                        <span>Catálogo de Vozes ({Object.keys(VOICE_OPTIONS).length} Opções Nativas):</span>
                       </span>
                       <span className="text-[10px] text-zinc-400">
                         Voz selecionada: <strong className="text-white">{VOICE_OPTIONS[selectedVoicePersona]?.name}</strong>
@@ -2639,11 +2648,11 @@ export default function VnTtsStudio() {
                     {/* Filtros de Categoria */}
                     <div className="flex items-center gap-1 p-0.5 rounded-xl bg-zinc-900 border border-white/[0.06] text-[10px] overflow-x-auto">
                       {[
-                        { id: "comuns", label: "💬 Pessoas Comuns (11)" },
-                        { id: "principais", label: "🎙️ Principais (2)" },
-                        { id: "femininas", label: "🌸 Femininas (2)" },
-                        { id: "locucao", label: "📻 Locutores & Graves (8)" },
-                        { id: "todas", label: "Todas (23)" },
+                        { id: "comuns", label: `💬 Pessoas Comuns (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "comuns").length})` },
+                        { id: "principais", label: `🎙️ Principais (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "principais").length})` },
+                        { id: "femininas", label: `🌸 Femininas (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "femininas").length})` },
+                        { id: "locucao", label: `📻 Locutores & Graves (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "locucao").length})` },
+                        { id: "todas", label: `Todas (${Object.keys(VOICE_OPTIONS).length})` },
                       ].map((cat) => (
                         <button
                           key={cat.id}
