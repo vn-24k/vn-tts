@@ -868,8 +868,13 @@ export default function VnTtsStudio() {
 
   // Load from LocalStorage & Check WhatsApp Bridge
   useEffect(() => {
+    // Verifica autenticação via cookie httpOnly (server-side)
+    fetch("/api/auth/login", { method: "GET" })
+      .then(() => setIsAuthenticated(true))
+      .catch(() => setIsAuthenticated(false));
+    // Fallback local para compatibilidade
     const authSaved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem("nexus_apple_auth");
-    setIsAuthenticated(authSaved === "true");
+    if (authSaved === "true") setIsAuthenticated(true);
 
     // Não trava o estado inicial em URL antiga se não for customização explícita
     const savedBridge = localStorage.getItem("whatsapp_bridge_url") || "";
@@ -982,21 +987,33 @@ export default function VnTtsStudio() {
   }, [messages, isReplying]);
 
   // Auth Handlers
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const u = loginUser.trim().toLowerCase();
     const p = loginPass.trim();
+    setLoginError("");
 
-    if ((u === "vns24k" || u === "vn-24k" || u === "admin") && (p === "24k" || p === "studio24k" || p === "admin")) {
-      localStorage.setItem(STORAGE_KEYS.AUTH, "true");
-      setIsAuthenticated(true);
-      setLoginError("");
-    } else {
-      setLoginError("Credenciais não reconhecidas. Acesso restrito ao estúdio.");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: p }),
+      });
+
+      if (res.ok) {
+        localStorage.setItem(STORAGE_KEYS.AUTH, "true");
+        setIsAuthenticated(true);
+        setLoginError("");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setLoginError(data.error || "Senha incorreta. Acesso negado.");
+      }
+    } catch {
+      setLoginError("Erro de conexão. Tente novamente.");
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     localStorage.removeItem(STORAGE_KEYS.AUTH);
     setIsAuthenticated(false);
   };
@@ -2423,22 +2440,11 @@ export default function VnTtsStudio() {
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="text-[11px] font-medium text-zinc-400 block mb-1.5">Usuário</label>
-                <input
-                  type="text"
-                  required
-                  value={loginUser}
-                  onChange={(e) => setLoginUser(e.target.value)}
-                  placeholder="vns24k"
-                  className="w-full bg-zinc-900/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-white/30 transition"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-medium text-zinc-400 block mb-1.5">Senha</label>
+                <label className="text-[11px] font-medium text-zinc-400 block mb-1.5">Senha de acesso</label>
                 <input
                   type="password"
                   required
+                  autoFocus
                   value={loginPass}
                   onChange={(e) => setLoginPass(e.target.value)}
                   placeholder="••••••••"
