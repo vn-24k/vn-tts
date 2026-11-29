@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       httpOnly: true,       // JavaScript não consegue ler
       secure: true,         // Apenas HTTPS
       sameSite: "strict",   // Proteção CSRF
-      maxAge: 60 * 60 * 24 * 30, // 30 dias
+      maxAge: 60 * 60 * 24 * 365 * 10, // 10 anos (permanente na prática)
       path: "/",
     });
     return res;
