@@ -286,20 +286,85 @@ export default function VnTtsStudio() {
   });
 
   // Catálogo Completo de Vozes (24 Opções: Pessoas Comuns, Principais, Femininas e Locução)
-  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("heitor");
-  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "charme" | "comuns" | "principais" | "femininas" | "locucao">("charme");
+  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("breno");
+  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "grossa" | "charme" | "comuns" | "principais" | "femininas" | "locucao">("grossa");
   const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const VOICE_OPTIONS: Record<string, {
     id: string;
     name: string;
-    category: "charme" | "principais" | "comuns" | "femininas" | "locucao";
+    category: "grossa" | "charme" | "principais" | "comuns" | "femininas" | "locucao";
     tag: string;
     desc: string;
     icon: string;
     badgeColor: string;
   }> = {
+    // Vozes grossas e faladas, sem pose de locutor
+    breno: {
+      id: "1b555399eb6b434bb2092f6f40a8a244",
+      name: "Breno (Média-Grave, 34 anos)",
+      category: "grossa",
+      tag: "Grossa & Natural",
+      desc: "Brasileira, média-grave e quente. Fala devagar, sem sotaque forçado e sem voz de rádio.",
+      icon: "🗣️",
+      badgeColor: "bg-stone-300 text-black font-bold",
+    },
+    otavio: {
+      id: "20367c93ce394b22b740449f1f65cc6d",
+      name: "Otávio (Peito, 36 anos)",
+      category: "grossa",
+      tag: "Grave de Peito",
+      desc: "Grave de peito, ressonante e calma. Presença de homem adulto, sem gritar.",
+      icon: "🥁",
+      badgeColor: "bg-orange-400 text-black font-bold",
+    },
+    caue: {
+      id: "fdaf8366f33f46e0a50c793e0fe1496f",
+      name: "Cauê (Grossa Lisa, 38 anos)",
+      category: "grossa",
+      tag: "Grossa & Lisa",
+      desc: "Grossa, lisa e séria. Tom de conversa firme, não de chamada de comercial.",
+      icon: "🪨",
+      badgeColor: "bg-zinc-200 text-black font-bold",
+    },
+    iago: {
+      id: "5162e8f8846d4677acf479e9c0a828dd",
+      name: "Iago (Rouca Natural, 27 anos)",
+      category: "grossa",
+      tag: "Rouca de Verdade",
+      desc: "Rouca de quem acabou de acordar. Baixa, natural, sem personagem.",
+      icon: "☕",
+      badgeColor: "bg-amber-500 text-black font-bold",
+    },
+    nilo: {
+      id: "a53e5ba5098445f4b017149697701dc8",
+      name: "Nilo (Grave Quente, 29 anos)",
+      category: "grossa",
+      tag: "Grave & Quente",
+      desc: "Grave, quente e pausada. Jovem adulto, voz cheia, sem pressa.",
+      icon: "🔥",
+      badgeColor: "bg-red-400 text-black font-bold",
+    },
+    sergio: {
+      id: "2e73b083a0cb42098c3254090c2b5d15",
+      name: "Sérgio (Papo Brasileiro, 40 anos)",
+      category: "grossa",
+      tag: "Conversa Real",
+      desc: "Papo brasileiro calmo e liso. Homem falando, não narrador de vídeo.",
+      icon: "💬",
+      badgeColor: "bg-emerald-300 text-black font-bold",
+    },
+    baixo: {
+      id: "dfe49f8dc6e145238ca87f97ab89f3a5",
+      name: "Baixo (Tom Fundo, 35 anos)",
+      category: "grossa",
+      tag: "Mais Grave",
+      desc: "O mais fundo da leva. Grave, medido e sério, ainda em português falado.",
+      icon: "📉",
+      badgeColor: "bg-slate-300 text-black font-bold",
+    },
+
     // Vozes masculinas de presença: grave macio, jovem e confiante
     heitor: {
       id: "2d3aa2e872ac4060b88833b4a5a4431c",
@@ -2701,6 +2766,7 @@ export default function VnTtsStudio() {
                     {/* Filtros de Categoria */}
                     <div className="flex items-center gap-1 p-0.5 rounded-xl bg-zinc-900 border border-white/[0.06] text-[10px] overflow-x-auto">
                       {[
+                        { id: "grossa", label: `🗣️ Grossas (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "grossa").length})` },
                         { id: "charme", label: `✨ Homens (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "charme").length})` },
                         { id: "comuns", label: `💬 Pessoas Comuns (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "comuns").length})` },
                         { id: "principais", label: `🎙️ Principais (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "principais").length})` },
