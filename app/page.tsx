@@ -286,20 +286,67 @@ export default function VnTtsStudio() {
   });
 
   // Catálogo Completo de Vozes (24 Opções: Pessoas Comuns, Principais, Femininas e Locução)
-  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("caio");
-  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "comuns" | "principais" | "femininas" | "locucao">("comuns");
+  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("heitor");
+  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "charme" | "comuns" | "principais" | "femininas" | "locucao">("charme");
   const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const VOICE_OPTIONS: Record<string, {
     id: string;
     name: string;
-    category: "principais" | "comuns" | "femininas" | "locucao";
+    category: "charme" | "principais" | "comuns" | "femininas" | "locucao";
     tag: string;
     desc: string;
     icon: string;
     badgeColor: string;
   }> = {
+    // Vozes masculinas de presença: grave macio, jovem e confiante
+    heitor: {
+      id: "2d3aa2e872ac4060b88833b4a5a4431c",
+      name: "Heitor (Aveludado, 26 anos)",
+      category: "charme",
+      tag: "Grave & Perto",
+      desc: "Tom baixo, quente e sem pressa. Voz aveludada, um pouco rouca, de quem fala perto.",
+      icon: "🖤",
+      badgeColor: "bg-rose-400 text-black font-bold",
+    },
+    davi: {
+      id: "fdc02752db2d47f481148b4818241d70",
+      name: "Davi (Grave & Macio, 27 anos)",
+      category: "charme",
+      tag: "Suave & Seguro",
+      desc: "Grave relaxado, macio, ritmo de conversa baixa. Seguro sem forçar a barra.",
+      icon: "🌙",
+      badgeColor: "bg-violet-300 text-black font-bold",
+    },
+    rafael: {
+      id: "05dad973d69c41ec940e59944ed7efb7",
+      name: "Rafael (Limpo & Elegante, 28 anos)",
+      category: "charme",
+      tag: "Claro & Calmo",
+      desc: "Médio-grave, dicção limpa e pausa boa. Homem resolvido, sem pose de locutor.",
+      icon: "✦",
+      badgeColor: "bg-amber-300 text-black font-bold",
+    },
+    theo: {
+      id: "6da72bba4eef4a5a930926c6f4848d3d",
+      name: "Theo (Jovem Refinado, 24 anos)",
+      category: "charme",
+      tag: "Jovem & Fino",
+      desc: "Jovem, claro e expressivo. Charme leve, sem gritaria e sem voz de desenho.",
+      icon: "✨",
+      badgeColor: "bg-sky-300 text-black font-bold",
+    },
+    miguel: {
+      id: "d8178b2723e845d2a3995fe99112faa5",
+      name: "Miguel (Quente & Confiante, 32 anos)",
+      category: "charme",
+      tag: "Presença",
+      desc: "Quente, pausado e confiante. A voz de quem entra no assunto e segura a sala.",
+      icon: "🔥",
+      badgeColor: "bg-orange-300 text-black font-bold",
+    },
+
     // 1. PESSOAS COMUNS & NATURAIS (ÁUDIO DE WHATSAPP / ZERO FAMOSOS)
     caio: {
       id: "ce6e97764ad8414ba2cc5f431df02a2b",
@@ -2654,6 +2701,7 @@ export default function VnTtsStudio() {
                     {/* Filtros de Categoria */}
                     <div className="flex items-center gap-1 p-0.5 rounded-xl bg-zinc-900 border border-white/[0.06] text-[10px] overflow-x-auto">
                       {[
+                        { id: "charme", label: `✨ Homens (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "charme").length})` },
                         { id: "comuns", label: `💬 Pessoas Comuns (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "comuns").length})` },
                         { id: "principais", label: `🎙️ Principais (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "principais").length})` },
                         { id: "femininas", label: `🌸 Femininas (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "femininas").length})` },
