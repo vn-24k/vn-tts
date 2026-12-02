@@ -286,15 +286,15 @@ export default function VnTtsStudio() {
   });
 
   // Catálogo Completo de Vozes (24 Opções: Pessoas Comuns, Principais, Femininas e Locução)
-  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("breno");
-  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "grossa" | "charme" | "comuns" | "principais" | "femininas" | "locucao">("grossa");
+  const [selectedVoicePersona, setSelectedVoicePersona] = useState<string>("pedro");
+  const [voiceCategoryFilter, setVoiceCategoryFilter] = useState<"todas" | "fala" | "grossa" | "charme" | "comuns" | "principais" | "femininas" | "locucao">("fala");
   const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
   const voicePreviewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const VOICE_OPTIONS: Record<string, {
     id: string;
     name: string;
-    category: "grossa" | "charme" | "principais" | "comuns" | "femininas" | "locucao";
+    category: "fala" | "grossa" | "charme" | "principais" | "comuns" | "femininas" | "locucao";
     tag: string;
     desc: string;
     icon: string;
@@ -443,11 +443,92 @@ export default function VnTtsStudio() {
     pedro: {
       id: "eeaf0a38491745ef97765bf0d9066834",
       name: "Pedro (Papo Amigo 26 anos)",
-      category: "comuns",
-      tag: "Amigo & Direto",
-      desc: "Dicção limpa e calorosa de conversa casual entre parceiros.",
+      category: "fala",
+      tag: "A referência",
+      desc: "Gente comum, paulista, no mano e no velho. A voz que mais chegou perto.",
       icon: "🤝",
       badgeColor: "bg-blue-400 text-black font-bold",
+    },
+    henrique: {
+      id: "2f78868b33134f938f2f4ad2fa4b8178",
+      name: "Henrique (Calmo & Seguro, 34 anos)",
+      category: "fala",
+      tag: "Explica sem pose",
+      desc: "Homem adulto explicando uma ideia. Calmo, confiante, paulista, sem voz de rádio.",
+      icon: "🧠",
+      badgeColor: "bg-stone-300 text-black font-bold",
+    },
+    murilo: {
+      id: "cdd88f2af07642b5b6a12f431bdd00cf",
+      name: "Murilo (Perto do Pedro, 24 anos)",
+      category: "fala",
+      tag: "Mano, tá ligado",
+      desc: "Jovem liso, no mesmo papo do Pedro, um pouco mais calmo.",
+      icon: "💬",
+      badgeColor: "bg-sky-300 text-black font-bold",
+    },
+    elias: {
+      id: "ea901d1a511642ceb02df18c671244db",
+      name: "Elias (Grossa & Séria, 40 anos)",
+      category: "fala",
+      tag: "Baixa de verdade",
+      desc: "Grossa, baixa e séria. Homem feito falando devagar, sem personagem.",
+      icon: "🪨",
+      badgeColor: "bg-zinc-200 text-black font-bold",
+    },
+    diego: {
+      id: "3e9fa0aa2dd5484cb7e3c09541487935",
+      name: "Diego (Áudio do Dia, 32 anos)",
+      category: "fala",
+      tag: "Manda áudio",
+      desc: "Conta a correria do dia como áudio de WhatsApp. Mano, parada, sem locutor.",
+      icon: "🚲",
+      badgeColor: "bg-emerald-300 text-black font-bold",
+    },
+    renato: {
+      id: "263687eb22534a3d98fdd5f5f5956f2e",
+      name: "Renato (Papo Solto, 25 anos)",
+      category: "fala",
+      tag: "Relaxado",
+      desc: "Paulista relaxado, falando de coisa besta da internet. Natural, sem pressa.",
+      icon: "🎧",
+      badgeColor: "bg-teal-300 text-black font-bold",
+    },
+    bruno: {
+      id: "e93de8166b2641c8ae7e644fa1d8454e",
+      name: "Bruno (Deixa eu te falar, 33 anos)",
+      category: "fala",
+      tag: "No meio da frase",
+      desc: "Cara, deixa eu te falar. Entra no assunto no meio, como gente de verdade.",
+      icon: "👉",
+      badgeColor: "bg-amber-300 text-black font-bold",
+    },
+    igor: {
+      id: "bf1f06fb05a04c29ad346f17be9ec890",
+      name: "Igor (Opinião, 22 anos)",
+      category: "fala",
+      tag: "Cara comum",
+      desc: "Dá opinião como amigo. Mano e cara, paulista, sem voz bonita de estúdio.",
+      icon: "🗣️",
+      badgeColor: "bg-orange-300 text-black font-bold",
+    },
+    cesar: {
+      id: "fdf846fd9bf84d42a453f1a506f0662b",
+      name: "César (Tipo assim, 23 anos)",
+      category: "fala",
+      tag: "Jovem natural",
+      desc: "Jovem contando um compromisso. Tipo assim, frase torta, gente normal.",
+      icon: "📱",
+      badgeColor: "bg-lime-300 text-black font-bold",
+    },
+    vitor: {
+      id: "0c3552ccc69745dfa3c7f4f820b0dc20",
+      name: "Vitor (Churrasco, 36 anos)",
+      category: "fala",
+      tag: "Gente de casa",
+      desc: "Convite de domingo, relaxado. Voz de parente, não de narrador.",
+      icon: "🍖",
+      badgeColor: "bg-rose-300 text-black font-bold",
     },
     eduardo: {
       id: "ccf182b54bd4490dac78fa4ac29223c9",
@@ -2766,6 +2847,7 @@ export default function VnTtsStudio() {
                     {/* Filtros de Categoria */}
                     <div className="flex items-center gap-1 p-0.5 rounded-xl bg-zinc-900 border border-white/[0.06] text-[10px] overflow-x-auto">
                       {[
+                        { id: "fala", label: `🗣️ Gente (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "fala").length})` },
                         { id: "grossa", label: `🗣️ Grossas (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "grossa").length})` },
                         { id: "charme", label: `✨ Homens (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "charme").length})` },
                         { id: "comuns", label: `💬 Pessoas Comuns (${Object.values(VOICE_OPTIONS).filter((v) => v.category === "comuns").length})` },
