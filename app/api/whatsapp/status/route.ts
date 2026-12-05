@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const resp = await fetch(`${targetBridgeUrl}/health`, {
       signal: controller.signal,

@@ -30,18 +30,28 @@ function resolvePhone(input: string): string {
   // 1. If user explicitly typed +, trust the full E.164 digits directly for ANY country in the world
   if (hadPlus) return digits;
 
-  // 2. If 12 or more digits, it is already an international number with DDI
-  if (digits.length >= 12) return digits;
+  return normalizeInternationalPhone(digits, hadPlus);
+}
 
-  // 3. If already starts with 55
+function normalizeInternationalPhone(digits: string, hadPlus = false): string {
+  if (!digits) return "";
+  if (hadPlus) return digits;
+
+  // 55 colocado por engano na frente do celular tailandês 66 + 9 dígitos.
+  // Não mexe em celular de Mato Grosso, que depois do 5566 continua com 9.
+  if (digits.startsWith("5566") && digits.length === 13 && digits[4] !== "9") {
+    digits = digits.slice(2);
+  }
+
+  if (digits.startsWith("66") && digits.length === 11) return digits;
+  if (digits.length >= 12) return digits;
   if (digits.startsWith("55")) return digits;
 
-  // 4. Only prefix 55 if typical Brazilian local DDD + number (10 or 11 digits, DDD 11-99) without leading 0
-  if ((digits.length === 10 || digits.length === 11) && !digits.startsWith("0")) {
+  if (!digits.startsWith("0")) {
     const ddd = parseInt(digits.slice(0, 2), 10);
-    if (ddd >= 11 && ddd <= 99) {
-      return `55${digits}`;
-    }
+    const brazilianDdd = ddd >= 11 && ddd <= 99;
+    if (digits.length === 11 && digits[2] === "9" && brazilianDdd) return `55${digits}`;
+    if (digits.length === 10 && "2345".includes(digits[2]) && brazilianDdd) return `55${digits}`;
   }
 
   return digits;
