@@ -1520,6 +1520,68 @@ export default function VnTtsStudio() {
         });
         data = await safeJson(res);
       }
+      if (data.ok && data.pending && data.jobId) {
+        const started = Date.now();
+        let job: any = null;
+        let failures = 0;
+        while (Date.now() - started < 15 * 60 * 1000) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          try {
+            const jobRes = await fetch(
+              `/api/whatsapp/jobs?jobId=${encodeURIComponent(data.jobId)}&bridgeUrl=${encodeURIComponent(data.bridgeUrl || activeBridgeParam || "")}`,
+              { cache: "no-store" }
+            );
+            job = await safeJson(jobRes);
+          } catch (pollErr: any) {
+            failures += 1;
+            if (failures >= 8) {
+              setWhatsappResult({
+                ok: false,
+                message: pollErr?.message || "Não foi possível acompanhar o envio. Confira o WhatsApp antes de tentar de novo.",
+              });
+              return;
+            }
+            continue;
+          }
+
+          if (job?.status === "done") break;
+          if (job?.status === "error") {
+            setWhatsappResult({
+              ok: false,
+              message: job.error || "Falha ao enviar áudio pelo WhatsApp.",
+            });
+            return;
+          }
+          if (!job?.status || job.status === "retry") {
+            failures += 1;
+            if (failures >= 8) {
+              setWhatsappResult({
+                ok: false,
+                message: job?.error || "A ponte parou de responder. Confira o WhatsApp antes de disparar de novo.",
+              });
+              return;
+            }
+            continue;
+          }
+          failures = 0;
+        }
+
+        if (!job || job.status !== "done") {
+          setWhatsappResult({
+            ok: false,
+            message: "O áudio continua em processamento. Confira a conversa no WhatsApp antes de disparar outra vez.",
+          });
+          return;
+        }
+
+        data = {
+          ok: true,
+          sender: job.result?.sentFrom,
+          account: job.result?.account || activeAccount,
+          messageId: job.result?.messageId,
+        };
+      }
+
       if (data.ok) {
         if (selectedContact.id === "outro") {
           saveRecentPhone(targetPhone);
