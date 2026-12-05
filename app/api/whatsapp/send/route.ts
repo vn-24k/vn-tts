@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const FISH_AUDIO_API_KEY = process.env.FISH_AUDIO_API_KEY || "sk-fish-RFtQu0UUESjwP6F9hPPwA9keMox40MXL_E5WZtK0TkQ";
 const DEFAULT_VOICE_REF_ID = "d34eb157e1e7474c98c9c63d79f7ce9a";
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
     let bridgeResp: Response;
     try {
       const bridgeController = new AbortController();
-      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 25000);
+      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 55000);
 
       bridgeResp = await fetch(`${activeBridge}/send-audio`, {
         method: "POST",
