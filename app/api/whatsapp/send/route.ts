@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 15;
 
-const FISH_AUDIO_API_KEY = process.env.FISH_AUDIO_API_KEY || "sk-fish-RFtQu0UUESjwP6F9hPPwA9keMox40MXL_E5WZtK0TkQ";
 const DEFAULT_VOICE_REF_ID = "d34eb157e1e7474c98c9c63d79f7ce9a";
 
 // Contact resolver matching local phone directory & rules
@@ -162,44 +161,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. AUDIO DISPATCH (Native Push-To-Talk Voice Note)
-    let audioData = audioBase64;
-    if (!audioData) {
-      if (!text || typeof text !== "string" || !text.trim()) {
-        return NextResponse.json({ ok: false, error: "Texto obrigatório para sintetização de voz." }, { status: 400 });
-      }
-
-      const cleanText = text.replace(/[*#_`]/g, "").trim();
-
-      const ttsResp = await fetch("https://api.fish.audio/v1/tts", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${FISH_AUDIO_API_KEY}`,
-          "Content-Type": "application/json",
-          model: "s2.1-pro-free",
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          reference_id: activeVoiceRef,
-          format: "mp3",
-          temperature: 0.85,
-          top_p: 0.88,
-        }),
-      });
-
-      if (!ttsResp.ok) {
-        const errText = await ttsResp.text();
-        return NextResponse.json({ ok: false, error: `Falha na sintetização: ${errText}` }, { status: 502 });
-      }
-
-      const buffer = await ttsResp.arrayBuffer();
-      audioData = Buffer.from(buffer).toString("base64");
+    // 2. AUDIO DISPATCH
+    // A Vercel só registra a tarefa. A síntese e o WhatsApp continuam na ponte, sem o limite da função.
+    if (!audioBase64 && (!text || typeof text !== "string" || !text.trim())) {
+      return NextResponse.json({ ok: false, error: "Texto obrigatório para sintetização de voz." }, { status: 400 });
     }
 
     let bridgeResp: Response;
     try {
       const bridgeController = new AbortController();
-      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 55000);
+      const bridgeTimeout = setTimeout(() => bridgeController.abort(), 8000);
 
       bridgeResp = await fetch(`${activeBridge}/send-audio`, {
         method: "POST",
@@ -208,10 +179,13 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           phone: targetPhone,
-          audioBase64: audioData,
+          text,
+          audioBase64: audioBase64 || undefined,
           ptt: true,
           account,
           viewOnce: viewOnce === true,
+          referenceId: activeVoiceRef,
+          async: true,
         }),
         signal: bridgeController.signal,
       });
@@ -220,7 +194,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: false,
         error: connErr.name === "AbortError"
-          ? `Tempo limite ao enviar áudio para a ponte WhatsApp (${activeBridge}).`
+          ? `Tempo limite ao registrar o áudio na ponte WhatsApp (${activeBridge}).`
           : `Falha de conexão com a ponte WhatsApp (${activeBridge}). Verifique se o daemon está ativo no dispositivo ou atualize a URL da ponte.`,
         bridgeUrl: activeBridge,
       }, { status: 502 });
@@ -230,23 +204,29 @@ export async function POST(req: NextRequest) {
       const errDetail = await bridgeResp.text();
       return NextResponse.json({
         ok: false,
-        error: `Erro ao enviar via WhatsApp Bridge (${bridgeResp.status}): ${errDetail}`,
+        error: `Erro ao registrar o áudio na ponte WhatsApp (${bridgeResp.status}): ${errDetail}`,
         bridgeUrl: activeBridge,
       }, { status: 502 });
     }
 
     const bridgeResult = await bridgeResp.json();
+    if (!bridgeResult.jobId) {
+      return NextResponse.json({
+        ok: false,
+        error: "A ponte não aceitou o envio em segundo plano. Reinicie a ponte e tente novamente.",
+        bridgeUrl: activeBridge,
+      }, { status: 502 });
+    }
 
     return NextResponse.json({
       ok: true,
+      pending: true,
       type: "audio",
-      account: bridgeResult.account || account,
-      sender: bridgeResult.sentFrom || resolveFallbackSenderPhone(account),
-      sentTo: bridgeResult.sentTo || targetPhone,
-      messageId: bridgeResult.messageId,
+      jobId: bridgeResult.jobId,
+      account,
       bridgeUrl: activeBridge,
       ptt: true,
-      status: "delivered",
+      status: "queued",
     });
   } catch (err: any) {
     const isTimeout = err.name === "AbortError";
