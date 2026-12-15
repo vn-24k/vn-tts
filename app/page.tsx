@@ -271,18 +271,20 @@ export default function VnTtsStudio() {
   const [isTestingBridge, setIsTestingBridge] = useState(false);
   const [bridgeTestMessage, setBridgeTestMessage] = useState<string>("");
 
-  // Multi WhatsApp Accounts State (Três linhas em paralelo)
-  type WhatsAppAccountId = "primary" | "secondary" | "tertiary";
+  // Multi WhatsApp Accounts State (Quatro linhas em paralelo)
+  type WhatsAppAccountId = "primary" | "secondary" | "tertiary" | "quaternary";
   const WHATSAPP_ACCOUNT_META: Record<WhatsAppAccountId, { title: string; formatted: string; phone: string }> = {
     primary: { title: "🇧🇷 Conta 1 (Brasil)", formatted: "+55 11 99568-5756", phone: "5511995685756" },
     secondary: { title: "🇮🇩 Conta 2 (Indonésia)", formatted: "+62 851-4200-1939", phone: "6285142001939" },
     tertiary: { title: "🇧🇷 Conta 3 (SP)", formatted: "+55 11 93335-2986", phone: "5511933352986" },
+    quaternary: { title: "🇧🇷 Conta 4 (SP)", formatted: "+55 11 91089-6158", phone: "5511910896158" },
   };
   const [selectedWhatsAppAccount, setSelectedWhatsAppAccount] = useState<WhatsAppAccountId>("primary");
   const [accountsStatus, setAccountsStatus] = useState<Record<WhatsAppAccountId, { connected: boolean; phone: string }>>({
     primary: { connected: true, phone: "5511995685756" },
     secondary: { connected: false, phone: "6285142001939" },
-    tertiary: { connected: true, phone: "5511933352986" },
+    tertiary: { connected: false, phone: "5511933352986" },
+    quaternary: { connected: false, phone: "5511910896158" },
   });
 
   // Catálogo Completo de Vozes (24 Opções: Pessoas Comuns, Principais, Femininas e Locução)
@@ -956,7 +958,7 @@ export default function VnTtsStudio() {
         if (target && urlToCheck !== "") {
           localStorage.setItem("whatsapp_bridge_url", target);
         }
-        if (data.primary || data.secondary || data.tertiary || Array.isArray(data.accounts)) {
+        if (data.primary || data.secondary || data.tertiary || data.quaternary || Array.isArray(data.accounts)) {
           const accList = Array.isArray(data.accounts) ? data.accounts : [];
           const pickAcc = (id: WhatsAppAccountId, fallbackConn: boolean) => {
             const fromList = accList.find((a: any) => a.id === id);
@@ -972,6 +974,7 @@ export default function VnTtsStudio() {
             primary: pickAcc("primary", !!data.connected),
             secondary: pickAcc("secondary", false),
             tertiary: pickAcc("tertiary", false),
+            quaternary: pickAcc("quaternary", false),
           });
         }
         setBridgeTestMessage(`🟢 Ponte conectada com sucesso (+${data.phone || "5511995685756"})!`);
@@ -1468,7 +1471,7 @@ export default function VnTtsStudio() {
     setWhatsappResult(null);
 
     // Fallback inteligente para evitar envio por conta desconectada
-    const fallbackOnline = (["primary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
+    const fallbackOnline = (["primary", "quaternary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
       (id) => accountsStatus[id]?.connected
     ) || "primary";
     const activeAccount: WhatsAppAccountId = accountsStatus[selectedWhatsAppAccount]?.connected
@@ -2769,12 +2772,12 @@ export default function VnTtsStudio() {
                       <span>WhatsApp Emissor (Multi-Line):</span>
                     </span>
                     <span className="text-[10px] text-emerald-400 font-mono">
-                      {(["primary", "secondary", "tertiary"] as WhatsAppAccountId[]).filter((id) => accountsStatus[id]?.connected).length}/3 Linhas Online
+                      {(["primary", "secondary", "tertiary", "quaternary"] as WhatsAppAccountId[]).filter((id) => accountsStatus[id]?.connected).length}/4 Linhas Online
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {(["primary", "secondary", "tertiary"] as WhatsAppAccountId[]).map((accId) => {
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {(["primary", "secondary", "tertiary", "quaternary"] as WhatsAppAccountId[]).map((accId) => {
                       const meta = WHATSAPP_ACCOUNT_META[accId];
                       const status = accountsStatus[accId];
                       const isConnected = !!status?.connected;
@@ -2786,7 +2789,7 @@ export default function VnTtsStudio() {
                           type="button"
                           onClick={() => {
                             if (!isConnected) {
-                              const fallbackId = (["primary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
+                              const fallbackId = (["primary", "quaternary", "tertiary", "secondary"] as WhatsAppAccountId[]).find(
                                 (id) => accountsStatus[id]?.connected
                               ) || "primary";
                               alert(`A ${meta.title} (${meta.formatted}) está offline no momento. Seus áudios serão transmitidos pela linha ativa.`);

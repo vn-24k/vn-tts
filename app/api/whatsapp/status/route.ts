@@ -52,6 +52,7 @@ export async function GET(req: Request) {
         primary: findAcc('primary', data.phone || '5511995685756', !!data.connected),
         secondary: findAcc('secondary', '6285142001939', false),
         tertiary: findAcc('tertiary', '5511933352986', false),
+        quaternary: findAcc('quaternary', '5511910896158', false),
         accounts: accountsList,
         phone: data.phone || '5511995685756',
         activeUserJid: data.activeUserJid

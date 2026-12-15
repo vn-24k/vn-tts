@@ -51,6 +51,7 @@ const DEFAULT_ACCOUNT_PHONES: Record<string, string> = {
   primary: "5511995685756",
   secondary: "6285142001939",
   tertiary: "5511933352986",
+  quaternary: "5511910896158",
 };
 
 function resolveFallbackSenderPhone(account?: string): string {
