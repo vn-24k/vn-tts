@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+export async function GET(req: NextRequest) {
+  const sessionToken = req.cookies.get("vntts_session")?.value;
+  const expectedToken = process.env.SESSION_SECRET;
+  if (!expectedToken || !sessionToken || sessionToken !== expectedToken) {
+    return NextResponse.json({ ok: false, authenticated: false }, { status: 401 });
+  }
+  return NextResponse.json({ ok: true, authenticated: true });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { password } = await req.json();

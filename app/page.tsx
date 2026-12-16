@@ -281,7 +281,7 @@ export default function VnTtsStudio() {
   };
   const [selectedWhatsAppAccount, setSelectedWhatsAppAccount] = useState<WhatsAppAccountId>("primary");
   const [accountsStatus, setAccountsStatus] = useState<Record<WhatsAppAccountId, { connected: boolean; phone: string }>>({
-    primary: { connected: true, phone: "5511995685756" },
+    primary: { connected: false, phone: "5511995685756" },
     secondary: { connected: false, phone: "6285142001939" },
     tertiary: { connected: false, phone: "5511933352986" },
     quaternary: { connected: false, phone: "5511910896158" },
@@ -992,23 +992,27 @@ export default function VnTtsStudio() {
 
   // Load from LocalStorage & Check WhatsApp Bridge
   useEffect(() => {
-    // Verifica autenticação via cookie httpOnly (server-side)
-    fetch("/api/auth/login", { method: "GET" })
-      .then(() => setIsAuthenticated(true))
-      .catch(() => setIsAuthenticated(false));
-    // Fallback local para compatibilidade
-    const authSaved = localStorage.getItem(STORAGE_KEYS.AUTH) || localStorage.getItem("nexus_apple_auth");
-    if (authSaved === "true") setIsAuthenticated(true);
-
-    // Não trava o estado inicial em URL antiga se não for customização explícita
     const savedBridge = localStorage.getItem("whatsapp_bridge_url") || "";
-    handleCheckBridge("");
-    if (savedBridge && !savedBridge.includes("trycloudflare.com")) {
-      setCustomBridgeUrl(savedBridge);
-      handleCheckBridge(savedBridge);
-    } else if (savedBridge) {
+    const activeCustomBridge =
+      savedBridge && !savedBridge.includes("trycloudflare.com") ? savedBridge : "";
+    if (savedBridge && !activeCustomBridge) {
       localStorage.removeItem("whatsapp_bridge_url");
+    } else if (activeCustomBridge) {
+      setCustomBridgeUrl(activeCustomBridge);
     }
+
+    // Verifica autenticação via cookie httpOnly (server-side)
+    fetch("/api/auth/login", { method: "GET", cache: "no-store" })
+      .then((res) => {
+        if (res.ok) {
+          setIsAuthenticated(true);
+          handleCheckBridge(activeCustomBridge);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.AUTH);
+          setIsAuthenticated(false);
+        }
+      })
+      .catch(() => setIsAuthenticated(false));
 
     const onFocusRefresh = () => {
       if (document.visibilityState === "visible") {
@@ -1127,6 +1131,7 @@ export default function VnTtsStudio() {
         localStorage.setItem(STORAGE_KEYS.AUTH, "true");
         setIsAuthenticated(true);
         setLoginError("");
+        handleCheckBridge("");
       } else {
         const data = await res.json().catch(() => ({}));
         setLoginError(data.error || "Senha incorreta. Acesso negado.");
