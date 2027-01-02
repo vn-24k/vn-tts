@@ -1,5 +1,6 @@
 "use client";
 
+import { localWhatsApp } from "../lib/local-whatsapp";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Mic,
@@ -933,7 +934,7 @@ export default function VnTtsStudio() {
     const target = (urlToCheck !== undefined ? urlToCheck : customBridgeUrl).trim();
     const fetchStatus = async (bridgeParam: string) => {
       const ep = bridgeParam ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(bridgeParam)}` : "/api/whatsapp/status";
-      const r = await fetch(ep, { cache: "no-store" });
+      const r = bridgeParam ? await fetch(ep, { cache: "no-store" }) : await localWhatsApp("/status");
       return safeJson(r);
     };
 
@@ -984,7 +985,7 @@ export default function VnTtsStudio() {
       }
     } catch (e: any) {
       setBridgeConnected(false);
-      setBridgeTestMessage("Erro ao verificar status da ponte.");
+      setBridgeTestMessage(e instanceof Error ? e.message : "Erro ao verificar status da ponte.");
     } finally {
       setIsTestingBridge(false);
     }
@@ -994,7 +995,7 @@ export default function VnTtsStudio() {
   useEffect(() => {
     const savedBridge = localStorage.getItem("whatsapp_bridge_url") || "";
     const activeCustomBridge =
-      savedBridge && !savedBridge.includes("trycloudflare.com") ? savedBridge : "";
+      savedBridge && !savedBridge.includes("trycloudflare.com") && !savedBridge.includes("127.0.0.1") ? savedBridge : "";
     if (savedBridge && !activeCustomBridge) {
       localStorage.removeItem("whatsapp_bridge_url");
     } else if (activeCustomBridge) {
@@ -1508,26 +1509,16 @@ export default function VnTtsStudio() {
         bridgeUrl: activeBridgeParam,
       };
 
-      let res = await fetch("/api/whatsapp/send", {
+      const sendOptions = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        cache: "no-store",
         body: JSON.stringify(sendPayload),
-      });
+      };
+      const res = activeBridgeParam
+        ? await fetch("/api/whatsapp/send", sendOptions)
+        : await localWhatsApp("/send", sendOptions);
       let data = await safeJson(res);
 
-      // Se falhou usando uma bridgeUrl customizada, limpa e tenta pela URL atual do servidor
-      if (!data.ok && activeBridgeParam) {
-        localStorage.removeItem("whatsapp_bridge_url");
-        setCustomBridgeUrl("");
-        res = await fetch("/api/whatsapp/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          cache: "no-store",
-          body: JSON.stringify({ ...sendPayload, bridgeUrl: undefined }),
-        });
-        data = await safeJson(res);
-      }
       if (data.ok && data.pending && data.jobId) {
         const started = Date.now();
         let job: any = null;
@@ -1535,7 +1526,7 @@ export default function VnTtsStudio() {
         while (Date.now() - started < 15 * 60 * 1000) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
           try {
-            const jobRes = await fetch(
+            const jobRes = !activeBridgeParam ? await localWhatsApp("/jobs/" + encodeURIComponent(data.jobId)) : await fetch(
               `/api/whatsapp/jobs?jobId=${encodeURIComponent(data.jobId)}&bridgeUrl=${encodeURIComponent(data.bridgeUrl || activeBridgeParam || "")}`,
               { cache: "no-store" }
             );
