@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Número de telefone ou destinatário não informado." }, { status: 400 });
     }
 
-    const activeBridge = getBridgeUrl(bridgeUrl);
+    const activeBridge = process.env.VN_SECURE_BRIDGE_URL || getBridgeUrl();
     const activeVoiceRef = referenceId || voiceId || DEFAULT_VOICE_REF_ID;
 
     // 1. VIDEO DISPATCH (Standard MP4 or Push-to-Video Note)
@@ -177,6 +177,7 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.VN_LOCAL_SIGNING_KEY?.trim()}`,
         },
         body: JSON.stringify({
           phone: targetPhone,

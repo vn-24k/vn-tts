@@ -18,7 +18,7 @@ function getBridgeUrl(reqUrl?: string): string {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const customUrl = searchParams.get('bridgeUrl');
-  const targetBridgeUrl = (customUrl && customUrl.startsWith('http')) ? customUrl.trim() : getBridgeUrl();
+  const targetBridgeUrl = process.env.VN_SECURE_BRIDGE_URL || getBridgeUrl();
 
   try {
     const controller = new AbortController();
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
 
     const resp = await fetch(`${targetBridgeUrl}/health`, {
       signal: controller.signal,
-      headers: { 'Accept': 'application/json' },
+      headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${process.env.VN_LOCAL_SIGNING_KEY?.trim()}` },
       cache: 'no-store'
     });
     clearTimeout(timeout);

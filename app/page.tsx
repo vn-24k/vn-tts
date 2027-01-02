@@ -934,7 +934,7 @@ export default function VnTtsStudio() {
     const target = (urlToCheck !== undefined ? urlToCheck : customBridgeUrl).trim();
     const fetchStatus = async (bridgeParam: string) => {
       const ep = bridgeParam ? `/api/whatsapp/status?bridgeUrl=${encodeURIComponent(bridgeParam)}` : "/api/whatsapp/status";
-      const r = bridgeParam ? await fetch(ep, { cache: "no-store" }) : await localWhatsApp("/status");
+      const r = await fetch("/api/whatsapp/status", { cache: "no-store" });
       return safeJson(r);
     };
 
@@ -1514,9 +1514,7 @@ export default function VnTtsStudio() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sendPayload),
       };
-      const res = activeBridgeParam
-        ? await fetch("/api/whatsapp/send", sendOptions)
-        : await localWhatsApp("/send", sendOptions);
+      const res = await fetch("/api/whatsapp/send", sendOptions);
       let data = await safeJson(res);
 
       if (data.ok && data.pending && data.jobId) {
@@ -1526,7 +1524,7 @@ export default function VnTtsStudio() {
         while (Date.now() - started < 15 * 60 * 1000) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
           try {
-            const jobRes = !activeBridgeParam ? await localWhatsApp("/jobs/" + encodeURIComponent(data.jobId)) : await fetch(
+            const jobRes = await fetch(
               `/api/whatsapp/jobs?jobId=${encodeURIComponent(data.jobId)}&bridgeUrl=${encodeURIComponent(data.bridgeUrl || activeBridgeParam || "")}`,
               { cache: "no-store" }
             );

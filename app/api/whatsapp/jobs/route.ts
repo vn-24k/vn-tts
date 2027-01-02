@@ -25,14 +25,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ status: "error", error: "Tarefa inválida." }, { status: 400 });
   }
 
-  const bridgeUrl = getBridgeUrl(searchParams.get("bridgeUrl") || undefined);
+  const bridgeUrl = process.env.VN_SECURE_BRIDGE_URL || getBridgeUrl();
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     const resp = await fetch(`${bridgeUrl}/jobs/${encodeURIComponent(jobId)}`, {
       cache: "no-store",
       signal: controller.signal,
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", Authorization: `Bearer ${process.env.VN_LOCAL_SIGNING_KEY?.trim()}` },
     });
     clearTimeout(timeout);
     const data = await resp.json().catch(() => null);
